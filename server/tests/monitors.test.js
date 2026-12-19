@@ -78,6 +78,27 @@ describe("POST /api/monitors", () => {
     expect(res.status).toBe(400);
   });
 
+  it("rejects a url that resolves to the cloud metadata address", async () => {
+    const { token } = await createUserAndToken();
+    const res = await request(app)
+      .post("/api/monitors")
+      .set(authed(token))
+      .send({ name: "x", url: "http://169.254.169.254" });
+
+    expect(res.status).toBe(400);
+    expect(res.body.errors.url).toBeTypeOf("string");
+  });
+
+  it("still allows a hostname that does not resolve", async () => {
+    const { token } = await createUserAndToken();
+    const res = await request(app)
+      .post("/api/monitors")
+      .set(authed(token))
+      .send({ name: "x", url: "http://this-does-not-exist.invalid" });
+
+    expect(res.status).toBe(201);
+  });
+
   it("rejects a 21st monitor", async () => {
     const { token, userId } = await createUserAndToken();
     const seeds = Array.from({ length: 20 }, (_, i) => ({
