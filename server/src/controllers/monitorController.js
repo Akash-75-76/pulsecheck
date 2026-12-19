@@ -74,4 +74,24 @@ export async function deleteMonitor(req, res) {
   return res.status(204).send();
 }
 
+export async function listChecks(req, res) {
+  const monitor = await findOwnedMonitor(req, res);
+  if (!monitor) return;
+
+  const checks = await Check.find({ monitor: monitor._id })
+    .sort({ checkedAt: -1 })
+    .limit(100);
+
+  return res.json(checks);
+}
+
+export async function listIncidents(req, res) {
+  const monitor = await findOwnedMonitor(req, res);
+  if (!monitor) return;
+
+  const incidents = await Incident.find({ monitor: monitor._id }).sort({ startedAt: -1 });
+
+  return res.json(incidents);
+}
+
 export { findOwnedMonitor };
