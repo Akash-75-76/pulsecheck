@@ -1,16 +1,16 @@
 import { z } from "zod";
+import { isUrlSafe } from "../utils/urlSafety.js";
 
 const httpUrlSchema = z
   .string()
   .trim()
   .max(2048, "URL must be at most 2048 characters")
-  .refine((u) => {
-    try {
-      return ["http:", "https:"].includes(new URL(u).protocol);
-    } catch {
-      return false;
+  .superRefine(async (url, ctx) => {
+    const result = await isUrlSafe(url);
+    if (!result.safe) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: result.reason });
     }
-  }, "URL must start with http:// or https://");
+  });
 
 const intervalMinutesSchema = z
   .number()

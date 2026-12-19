@@ -8,8 +8,8 @@ function buildFieldErrors(zodError) {
 }
 
 export function validate(schema) {
-  return (req, res, next) => {
-    const result = schema.safeParse(req.body ?? {});
+  return async (req, res, next) => {
+    const result = await schema.safeParseAsync(req.body ?? {});
 
     if (!result.success) {
       return res
