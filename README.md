@@ -270,6 +270,16 @@ are also kept under [`.code0/tasks/`](./.code0/tasks/).
 
 Five tasks, one of each kind, picked from the full log:
 
+| Task | How Code0 helped | What I checked myself | Outcome |
+|---|---|---|---|
+| 3. Monitor API | Built the CRUD routes, ownership checks and tests | A paused monitor stays paused after a rename | 21 of 21 tests passed |
+| 4. URL safety | Built the SSRF checks and tests | `localhost` is rejected in the app | 38 of 38 tests passed |
+| 7. Flow and dashboard APIs | Added the incident notes and dashboard APIs | Uptime % matches the checks listed | 62 of 62 tests passed |
+| 10. Missing tests | Found 3 untested rules and fixed flaky tests | Ran the full test suite on my laptop | 65 of 65 tests passed |
+| 11. Checker bugs | Explained and fixed 3 real bugs | An `HTTPS://` address in capitals shows Up | 51 of 51 tests passed |
+
+Test counts are from when each task was finished. The final suite has 66 tests.
+
 **Task 3 — Monitor API** *(API creation)*. Reviewing Code0's plan before
 any code was written caught a real bug: the plan would have derived the
 update schema from `createMonitorSchema.partial()`, but in Zod 4,
