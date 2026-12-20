@@ -5,10 +5,15 @@ Repositories: Akash-75-76/PulseCheck
 
 ## Tasks
 
-- [x] Scheduler pause-race fix and its test
-- [x] Incident notes API
-- [x] Dashboard API
-- [ ] Tests for both APIs
+- [ ] API wrapper, auth context, routing shell
+- [ ] Login and Signup pages
+- [ ] Dashboard page
+- [ ] Monitor detail page
+- [ ] Mobile styling and build verification
+- [ ] Close the 3 gaps found vs section 8 and other explicit rules
+- [ ] Explain and verify the npm test flakiness fix
+- [ ] Review server/src, fix high-importance findings
+- [ ] Write README.md
 
 ---
 
