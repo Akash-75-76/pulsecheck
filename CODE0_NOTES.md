@@ -399,3 +399,30 @@ Claude Code was a support tool. It helped with setup, reviewed Code0's output an
 - **Final outcome:** the checker has a hard time limit and closes its connections. Pushed in `ecd1872`.
 
 - **Screenshot:** _(to add)_
+
+---
+
+## Client bugs found by browser testing
+
+**Type:** debugging
+
+- **What I asked:** after the React app was built, Claude tested the whole flow in a real browser while the screenshots were being taken. It found 3 bugs. I gave them to Code0 to diagnose and fix.
+
+- **What Code0 did or suggested:** it diagnosed and fixed all 3:
+  1. **The edit form showed the wrong monitor.** After editing one monitor, opening Edit on a different monitor still showed the first monitor's values. **Cause:** React reused the same `MonitorForm` component instance, so its state was kept. **Fix:** give the form a `key` tied to the monitor being edited (or to "add").
+  2. **A wrong password showed "Session expired".** Login's own 401 was handled like an expired token on a logged-in request, so the real message was replaced. **Fix:** treat a 401 as an expired session only when the request actually sent a token.
+  3. **The incident card never showed what failed.** `IncidentCard` didn't display `incident.cause`. **Fix:** show it as "What failed".
+  - The same commit also shows an error message when pausing or deleting a monitor fails, instead of failing silently.
+
+- **How it helped:** none of these were caught by the API tests, because they only show up in the browser. Bug 2 gave users a misleading message on every wrong password.
+
+- **What I checked myself:**
+  > _(to fill in)_
+
+- **Who did what:** Claude found the 3 bugs by browser testing. Code0 diagnosed and fixed them. The commit credits both.
+
+- **What I accepted or rejected, and why:** _(to fill in)_
+
+- **Final outcome:** fixed in commit `8283893`. The screenshots in `docs/screenshots/` show the fixed app, including "What failed" on the incident card.
+
+- **Screenshot:** `docs/screenshots/incident-notes.png`

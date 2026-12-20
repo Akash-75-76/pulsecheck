@@ -13,6 +13,14 @@ Frigga Cloud, using the MERN stack (MongoDB, Express, React, Node) with
 [Code0](https://marketplace.visualstudio.com/items?itemName=frigga.code0) as
 the main development tool.
 
+## The problem
+
+Small teams often learn that their site or API is down from their users. When
+it happens, they usually have no record of when it failed, how long it was
+down, or what fixed it, so the same outage is harder to understand and
+prevent next time. PulseCheck checks each URL on a schedule, opens an incident
+automatically, and keeps the root cause and the fix with it.
+
 ## Features
 
 - Sign up / log in with a JWT, kept in `localStorage`
@@ -132,7 +140,7 @@ npm test
 
 Runs against an in-memory MongoDB (`mongodb-memory-server`) that's thrown
 away afterward — this **never** touches your real database. If the package's
-one-time binary download ever fails in your environment, CLAUDE.md's fallback
+one-time binary download ever fails in your environment, the project plan's fallback
 plan was a separate `TEST_MONGO_URI` database instead; that fallback wasn't
 needed here.
 
@@ -193,10 +201,10 @@ An invalid id is always `400`, never a `500`.
 - **DNS can change between the safety check and the actual request.** The
   SSRF check re-runs right before every check, but there's still a small gap
   between resolving the hostname to check it and connecting to it
-  (DNS rebinding) — documented as an accepted limitation in CLAUDE.md, not
+  (DNS rebinding) — documented as an accepted limitation in the project plan, not
   fixed here.
 - **A handful of IPv6 special-purpose ranges aren't blocked** (6to4
-  `2002::/16`, Teredo, NAT64 `64:ff9b::/96`) — the ones CLAUDE.md names
+  `2002::/16`, Teredo, NAT64 `64:ff9b::/96`) — the ones the project plan names
   explicitly (loopback, private, link-local incl. the cloud metadata
   address, IPv4-mapped/compatible forms) are covered; the full IANA registry
   isn't.
@@ -219,7 +227,7 @@ An invalid id is always `400`, never a `500`.
   proxy or with multiple instances.
 - **No rate limiting outside the auth routes** — e.g. `POST /api/monitors`
   triggers a real DNS lookup per request with nothing throttling it. Out of
-  CLAUDE.md's stated scope (only the auth routes were asked to be
+  the project plan's stated scope (only the auth routes were asked to be
   rate-limited).
 - **Required environment variables like `JWT_SECRET` aren't checked at
   startup** — a missing one fails confusingly on the first signup/login
@@ -237,13 +245,21 @@ moving the scheduler to its own process so it survives the API restarting.
 
 ## Screenshots
 
-_TODO: add screenshots of the login page, dashboard, and monitor detail page
-(with a chart and at least one incident) before submitting._
+**Login:** the login page, with a link to sign up.
 
-- [ ] Login / signup
-- [ ] Dashboard with at least one monitor of each status
-- [ ] Monitor detail page with a response-time chart
-- [ ] An open incident with root cause and resolution notes filled in
+![Login page](docs/screenshots/login.png)
+
+**Dashboard:** summary cards and the monitor list, with one monitor up, one down and one paused, and the 24-hour uptime of each.
+
+![Dashboard](docs/screenshots/dashboard.png)
+
+**Monitor detail:** the response-time chart and recent checks for a monitor that failed and then recovered.
+
+![Monitor detail](docs/screenshots/monitor-detail.png)
+
+**Incident notes:** a resolved incident showing its duration, what failed, the root cause and the resolution.
+
+![Incident notes](docs/screenshots/incident-notes.png)
 
 ## AI development experience
 
@@ -296,8 +312,8 @@ no checks showed `null`, and editing another user's incident returned 404
 leaving it unchanged.
 
 **Task 10 — finding missing tests, and a real flaky-test bug**
-*(testing)*. Every category in section 8's minimum-tests list already had
-coverage; comparing against other rules in `CLAUDE.md` instead turned up 3
+*(testing)*. Every category in the project plan's minimum-tests list already had
+coverage; comparing against other rules in the project plan instead turned up 3
 untested cases (an invalid `intervalMinutes`, incident notes over 1000
 characters, and the scheduler's handling of the duplicate-key error when
 an incident is already open), each closed with a new test. Separately,
