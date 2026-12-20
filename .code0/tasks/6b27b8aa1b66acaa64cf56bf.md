@@ -5,8 +5,8 @@ Repositories: Akash-75-76/PulseCheck
 
 ## Tasks
 
-- [ ] API wrapper, auth context, routing shell
-- [ ] Login and Signup pages
+- [x] API wrapper, auth context, routing shell
+- [x] Login and Signup pages
 - [ ] Dashboard page
 - [ ] Monitor detail page
 - [ ] Mobile styling and build verification
