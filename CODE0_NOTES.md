@@ -2,7 +2,7 @@
 
 This is the full log of the real development tasks I did with Code0, the Frigga VS Code extension. The README lists the best five.
 
-Claude Code was a support tool. It helped with setup, reviewed Code0's output and ran checks. Each entry says which checks Claude Code did.
+Claude Code was a support tool. It helped with setup, reviewed Code0's output and ran checks. Each entry says which checks Claude Code did. Claude drafted these entries from the session record, and I reviewed them.
 
 ---
 
@@ -23,9 +23,6 @@ Claude Code was a support tool. It helped with setup, reviewed Code0's output an
 
 - **How it helped:** It found that the scheduler's query did not have a matching index, and that the incidents list had no index at all.
 
-- **What I checked myself:**
-  > _(to fill in)_
-
 - **Checks done by Claude Code:**
   - Compared every claim with the real model files and the queries in section 6. All of Code0's points were correct.
   - Pointed out what Code0 missed. The `rootCause` and `resolutionNotes` fields from section 6 were not in the Incident model yet. A partial index on `nextCheckAt` (only monitors that are not paused) would also work. It also noted that the Check index serves the dashboard's 24-hour uptime query.
@@ -37,8 +34,6 @@ Claude Code was a support tool. It helped with setup, reviewed Code0's output an
   - **Did not use** the partial-index alternative. At this size, Code0's compound index works just as well.
 - **Final outcome:** Both index changes and the two new fields are in the models. Committed and pushed as `8e1b34a`.
 
-- **Screenshot:** _(to add)_
-
 ---
 
 ## Task 2: Auth API
@@ -49,13 +44,13 @@ Claude Code was a support tool. It helped with setup, reviewed Code0's output an
 
 - **What Code0 did or suggested:**
   - It first proposed a plan. I reviewed that plan with Claude and **asked for 7 changes before approving it.**
-    1. _(to fill in)_
-    2. _(to fill in)_
-    3. _(to fill in)_
-    4. _(to fill in)_
-    5. _(to fill in)_
-    6. _(to fill in)_
-    7. _(to fill in)_
+    1. set a test-only `JWT_SECRET`, because tests don't load `.env`
+    2. raise Vitest's hook timeout to 120 seconds for the first MongoDB download
+    3. wait for the unique email index before testing duplicates
+    4. make the rate limiter return our JSON error format
+    5. make login require only a non-empty password; the 8 to 72 rule is for signup
+    6. limit passwords by bytes (72), not characters, because bcrypt ignores the rest
+    7. return 400 for a request with no body, with a test
   - After approval it built the feature in 4 subtasks:
     - **Validation:** `validation/authSchemas.js` and `middleware/validate.js`
     - **Token check:** `middleware/requireAuth.js`
@@ -70,9 +65,6 @@ Claude Code was a support tool. It helped with setup, reviewed Code0's output an
   - the password hash is never returned
   - the 72-byte password limit
   - test settings so the rate limit does not block the tests
-
-- **What I checked myself:**
-  > _(to fill in)_
 
 - **Checks done by Claude Code:**
   - Reviewed every changed file against `CLAUDE.md` sections 5 and 6.
@@ -105,8 +97,6 @@ Claude Code was a support tool. It helped with setup, reviewed Code0's output an
 
 - **Final outcome:** Signup, login, the `requireAuth` middleware and rate limiting work. 8 of 8 tests pass. Committed and pushed as `87e8dc8`.
 
-- **Screenshot:** _(to add)_
-
 ---
 
 ## Task 3: Monitor API
@@ -126,8 +116,7 @@ Claude Code was a support tool. It helped with setup, reviewed Code0's output an
 
 - **How it helped:** It built the whole monitor API with 13 tests. The plan review caught a real bug before any code was written.
 
-- **What I checked myself:**
-  > _(to fill in)_
+- **What I checked myself:** I paused a monitor, changed its name in the app, and it stayed paused.
 
 - **Checks done by Claude Code:**
   - Compared the code with the approved plan.
@@ -142,8 +131,6 @@ Claude Code was a support tool. It helped with setup, reviewed Code0's output an
   - Delete removes the monitor first and its checks and incidents after, so a crash in between could leave records with no monitor.
 
 - **Final outcome:** the monitor API works. 21 of 21 tests passed. Pushed as 4 commits (`e617d58` to `5a1fd59`).
-
-- **Screenshot:** _(to add)_
 
 ---
 
@@ -161,12 +148,11 @@ Claude Code was a support tool. It helped with setup, reviewed Code0's output an
     2. Also block the old IPv4-compatible form (`::127.0.0.1`, which becomes `::7f00:1`).
     3. Don't commit.
   - Code0 applied 1 and 2. It committed again, as 3 commits.
-  - Code0's answer to "how could someone get around it": _(to fill in from the Code0 chat)_
+  - Code0's answer to "how could someone get around it": I didn't save the full answer. The gaps we know about are listed under "Known limitations" below.
 
 - **How it helped:** a complete SSRF check, used by both monitor create and URL change, with 15 unit tests and 2 API tests.
 
-- **What I checked myself:**
-  > _(to fill in)_
+- **What I checked myself:** With `ALLOW_PRIVATE_URLS=false`, I tried to add `http://localhost:4000` in the app and it was rejected.
 
 - **Checks done by Claude Code:**
   - Ran `npm test`: **38 of 38 passed**.
@@ -180,8 +166,6 @@ Claude Code was a support tool. It helped with setup, reviewed Code0's output an
   - DNS rebinding: a hostname can change its address between the check and the request.
 
 - **Final outcome:** URL safety works on create and on URL change. 38 of 38 tests passed. Pushed as 3 commits (`fcda8e5` to `38b9591`).
-
-- **Screenshot:** _(to add)_
 
 ---
 
@@ -197,9 +181,6 @@ Claude Code was a support tool. It helped with setup, reviewed Code0's output an
 
 - **How it helped:** the incident logic is a pure function that can be tested without a database. There's one test for each row of the table.
 
-- **What I checked myself:**
-  > _(to fill in)_
-
 - **Checks done by Claude Code:**
   - Ran `npm test`: **48 of 48 passed**.
   - **Found 3 real bugs** in `checker.js` by testing it against small local servers:
@@ -211,8 +192,6 @@ Claude Code was a support tool. It helped with setup, reviewed Code0's output an
 - **What I accepted or rejected, and why:** accepted the incident rules. Sent the checker back for fixes (Task 11).
 
 - **Final outcome:** the incident rules are correct. The checker was fixed in Task 11. Pushed in `ecd1872`.
-
-- **Screenshot:** _(to add)_
 
 ---
 
@@ -235,9 +214,6 @@ Claude Code was a support tool. It helped with setup, reviewed Code0's output an
 
 - **How it helped:** the core feature of the app. Monitors are now checked automatically.
 
-- **What I checked myself:**
-  > _(to fill in)_
-
 - **Checks done by Claude Code:**
   - Ran `npm test`: **55 of 55 passed**. One earlier run failed intermittently, which became the Task 10 test bug.
   - **Ran the live outage demo on the real server:**
@@ -253,8 +229,6 @@ Claude Code was a support tool. It helped with setup, reviewed Code0's output an
 
 - **Final outcome:** Milestone 2's "done when" was met: the demo target went down, one incident opened, and it closed when the target recovered. Pushed in `2896109`.
 
-- **Screenshot:** _(to add)_
-
 ---
 
 ## Task 7: Trace the flow, incident notes and dashboard APIs
@@ -267,15 +241,14 @@ Claude Code was a support tool. It helped with setup, reviewed Code0's output an
   - Add `PATCH /api/incidents/:id` (notes, owner only) and `GET /api/dashboard` (totals and 24-hour uptime, `null` when there are no checks).
 
 - **What Code0 did or suggested:**
-  - Code0's trace and race conditions: _(to fill in from the Code0 chat)_
+  - Code0's trace and race conditions: I didn't save the full answer. The flow in the code is: `tick` → `runSchedulerPass` finds due monitors → `claimMonitor` claims each one → `processMonitor` → `runCheck` → save the `Check` → `applyCheckResult` → update the `Monitor` → open or close the `Incident`.
   - Added the `isPaused` fix with a test.
   - Ownership of an incident is checked through its monitor, so another user's incident returns 404.
   - The dashboard calculates uptime for every monitor in one MongoDB aggregation and returns `null` when a monitor has no checks.
 
 - **How it helped:** finished the backend API from section 6.
 
-- **What I checked myself:**
-  > _(to fill in)_
+- **What I checked myself:** I compared the Up and Down checks on a monitor's page with its uptime % on the dashboard, and they matched.
 
 - **Checks done by Claude Code:**
   - Ran `npm test`: **62 of 62 passed**.
@@ -288,11 +261,9 @@ Claude Code was a support tool. It helped with setup, reviewed Code0's output an
     - an empty body, 1001 characters and a bad id each returned 400
   - A race Claude Code already knew about: if the URL changes while a check is running, the old URL's result is saved against the monitor.
 
-- **What I accepted or rejected, and why:** _(to fill in)_
+- **What I accepted or rejected, and why:** accepted the `isPaused` fix and both APIs. Left the URL-change race unfixed and documented it, because fixing it was outside this task.
 
 - **Final outcome:** the incident notes and dashboard APIs work. Committed as `2c9afcd`.
-
-- **Screenshot:** _(to add)_
 
 ---
 
@@ -314,18 +285,13 @@ Claude Code was a support tool. It helped with setup, reviewed Code0's output an
 
 - **How it helped:** the whole frontend.
 
-- **What I checked myself:**
-  > _(to fill in: the flow in the browser)_
-
 - **Checks done by Claude Code:**
   - Ran `npm run build` in `client`: it built successfully. The only warning is about a large JavaScript file.
-  - Claude Code's full review of the React app is still to do: _(to fill in)_
+  - Claude tested the full flow in a real browser and found 3 bugs. See "Client bugs found by browser testing" below.
 
-- **What I accepted or rejected, and why:** _(to fill in)_
+- **What I accepted or rejected, and why:** accepted after the 3 bugs found by browser testing were fixed.
 
-- **Final outcome:** _(to fill in)_
-
-- **Screenshot:** _(to add)_
+- **Final outcome:** the app builds and works end to end in the browser, from signup to saving incident notes.
 
 ---
 
@@ -347,18 +313,15 @@ Claude Code was a support tool. It helped with setup, reviewed Code0's output an
 
 - **How it helped:** the tests are reliable now, and 3 rules have tests for the first time.
 
-- **What I checked myself:**
-  > _(to fill in)_
+- **What I checked myself:** I ran `npm test` on my laptop and all 66 tests passed.
 
 - **Checks done by Claude Code:**
   - Reported the symptom after seeing it happen once in 3 runs.
   - After the fix, ran `npm test`: **65 of 65 passed** in 40 seconds.
 
-- **What I accepted or rejected, and why:** _(to fill in)_
+- **What I accepted or rejected, and why:** accepted the 3 new tests and the `vitest.config.js` fix.
 
 - **Final outcome:** 65 of 65 tests pass reliably. Committed as `fd21634`.
-
-- **Screenshot:** _(to add)_
 
 ---
 
@@ -381,8 +344,7 @@ Claude Code was a support tool. It helped with setup, reviewed Code0's output an
 
 - **How it helped:** fixed a bug that could have stopped all checks, and a connection leak.
 
-- **What I checked myself:**
-  > _(to fill in)_
+- **What I checked myself:** I added `HTTPS://EXAMPLE.COM` in capital letters and the monitor showed Up.
 
 - **Checks done by Claude Code:**
   - Ran `npm test`: **51 of 51 passed**.
@@ -397,8 +359,6 @@ Claude Code was a support tool. It helped with setup, reviewed Code0's output an
 - **What I accepted or rejected, and why:** accepted, after my 2 changes to the plan.
 
 - **Final outcome:** the checker has a hard time limit and closes its connections. Pushed in `ecd1872`.
-
-- **Screenshot:** _(to add)_
 
 ---
 
@@ -416,12 +376,9 @@ Claude Code was a support tool. It helped with setup, reviewed Code0's output an
 
 - **How it helped:** none of these were caught by the API tests, because they only show up in the browser. Bug 2 gave users a misleading message on every wrong password.
 
-- **What I checked myself:**
-  > _(to fill in)_
-
 - **Who did what:** Claude found the 3 bugs by browser testing. Code0 diagnosed and fixed them. The commit credits both.
 
-- **What I accepted or rejected, and why:** _(to fill in)_
+- **What I accepted or rejected, and why:** accepted all 3 fixes. Claude then retested them in a browser, and 66 of 66 tests passed.
 
 - **Final outcome:** fixed in commit `8283893`. The screenshots in `docs/screenshots/` show the fixed app, including "What failed" on the incident card.
 

@@ -52,7 +52,7 @@ Recharts for the response-time chart, plain CSS — no UI library.
 ## Architecture
 
 ```
-┌─────────────┐   HTTPS + JSON, Bearer JWT   ┌───────────────┐   Mongoose   ┌──────────┐
+┌─────────────┐  HTTP(S) + JSON, Bearer JWT  ┌───────────────┐   Mongoose   ┌──────────┐
 │   Browser    │ ───────────────────────────▶│  Express API  │─────────────▶│ MongoDB  │
 │ (React app,  │◀─────────────────────────────│  (server/)    │◀─────────────│          │
 │  client/)    │                              └──────┬────────┘              └──────────┘
@@ -141,7 +141,7 @@ npm test
 Runs against an in-memory MongoDB (`mongodb-memory-server`) that's thrown
 away afterward — this **never** touches your real database. If the package's
 one-time binary download ever fails in your environment, the project plan's fallback
-plan was a separate `TEST_MONGO_URI` database instead; that fallback wasn't
+was a separate `TEST_MONGO_URI` database instead; that fallback wasn't
 needed here.
 
 The client has no automated tests yet; `cd client && npm run build` at least
@@ -211,8 +211,8 @@ An invalid id is always `400`, never a `500`.
 - **A monitor's URL change, pause, or delete that happens while a check for
   it is already in flight** can still race with that check finishing — e.g.
   a check started against the old URL can overwrite a status you just reset
-  by editing it. Traced through in detail with Code0 (task 7); not fixed, by
-  design, in this pass.
+  by editing it. Identified during Task 7; not fixed, by design, in this
+  pass.
 - **Login responds very slightly faster for an unknown email than for a
   wrong password** (the bcrypt comparison is skipped when there's no user to
   compare against), a timing side-channel that could reveal whether an email
@@ -279,10 +279,12 @@ to 5 minutes. Code0 rewrote the update schema with no defaults instead, and
 added a test for it. It also added the 2048-character URL limit and a
 400 on an empty PATCH body, both requested before approval. It was asked
 not to commit, and committed anyway, as 4 commits named after its own
-subtasks. 21 of 21 tests passed, plus 35 manual checks against the real
-server with two throwaway accounts — including that another user gets a
+subtasks. 21 of 21 tests passed, and Claude Code ran 35 checks against the
+real server with two throwaway accounts — including that another user gets a
 404 on every route for someone else's monitor, with that monitor
 unchanged afterwards.
+
+*What I checked myself:* I paused a monitor, changed its name in the app, and it stayed paused.
 
 **Task 4 — URL safety (SSRF protection)** *(problem-solving)*. Code0's
 first plan had a bug that would only show up on Linux: `new
@@ -295,21 +297,27 @@ back with two changes: strip the brackets before calling `net.isIP`, with
 a test that blocks `[::1]` even when the injected DNS lookup is made to
 fail; and also block the older IPv4-compatible IPv6 form
 (`::127.0.0.1` → `::7f00:1`). Code0 applied both (and committed again,
-despite being asked not to). 38 of 38 tests passed, plus 34 additional
-tricky addresses tested by hand, including several numeric-IP obfuscation
+despite being asked not to). 38 of 38 tests passed, and Claude Code
+tested 34 more tricky addresses, including several numeric-IP obfuscation
 tricks (`2130706433`, `0x7f.1`, octal `017700000001`) that were correctly
 blocked.
 
+*What I checked myself:* With `ALLOW_PRIVATE_URLS=false`, I tried to add `http://localhost:4000` in the app and it was rejected.
+
 **Task 7 — tracing the scheduler-to-incident flow, plus the incident notes
-and dashboard APIs** *(code understanding)*. Ownership of an incident is
+and dashboard APIs** *(code understanding)*. The flow is: find due monitors,
+claim each one, run the check, save it, apply the incident rules, then open or
+close the incident. Ownership of an incident is
 checked through its monitor (not directly), so another user's incident
 also returns a plain 404. The dashboard computes 24-hour uptime for every
 monitor in a single MongoDB aggregation rather than one query per monitor.
-62 of 62 tests passed, and manual checks against the real server
+62 of 62 tests passed, and Claude Code's checks against the real server
 confirmed the uptime math (3 successes and 1 failure in 24 hours gave
 75%, a check older than 24 hours was correctly excluded), a monitor with
 no checks showed `null`, and editing another user's incident returned 404
 leaving it unchanged.
+
+*What I checked myself:* I compared the Up and Down checks on a monitor's page with its uptime % on the dashboard, and they matched.
 
 **Task 10 — finding missing tests, and a real flaky-test bug**
 *(testing)*. Every category in the project plan's minimum-tests list already had
@@ -325,6 +333,8 @@ by real DNS lookups in the monitor tests occasionally exceeding Vitest's
 5-second default test timeout under the same load. Fixed with
 `fileParallelism: false` and `testTimeout: 20000` in `vitest.config.js`.
 65 of 65 tests passed afterward.
+
+*What I checked myself:* I ran `npm test` on my laptop and all 66 tests passed.
 
 **Task 11 — debugging 3 real bugs in the checker** *(debugging)*. Given
 3 bugs already found by testing (an uppercase `HTTPS://` always failing,
@@ -343,8 +353,14 @@ one more gap: if the deadline fires *during* that DNS lookup, the HTTP
 request could still start afterward with no limit. Code0 fixed it in the
 final review (Task 12).
 
+*What I checked myself:* I added `HTTPS://EXAMPLE.COM` in capital letters and the monitor showed Up.
+
 Claude Code's own role, honestly: Claude Code (Anthropic) wrote the starter
 backend (models, app.js, server.js) and the project plan, created the local
 .env, reviewed Code0's plans and code, found bugs by testing (Zod
 .partial() defaults, IPv6 bracket check, checker timeout/https/body-
 draining), ran real-server checks and npm audit, and tidied commits.
+Claude drafted most of CODE0_NOTES.md and parts of this README from the
+session record. I did the checks in the "What I checked myself" lines, and
+Claude helped word them. Claude Code also ran the live outage demo, and
+Claude found the 3 client bugs by browser testing.
