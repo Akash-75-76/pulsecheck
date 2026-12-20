@@ -70,8 +70,11 @@ process does (see Known limitations).
 
 ```
 cd server
-copy .env.example .env   REM Windows Command Prompt
+copy .env.example .env
 ```
+
+That's the Command Prompt / PowerShell copy command; on macOS or Linux use
+`cp .env.example .env` instead.
 
 Edit `.env`:
 
@@ -95,12 +98,14 @@ automatically once MongoDB connects.
 
 ```
 cd client
-copy .env.example .env   REM optional - the default already matches the server above
+copy .env.example .env
 npm install
 npm run dev
 ```
 
-Open `http://localhost:5173`, sign up, and add a monitor.
+The `copy` step is optional — the default in `client/src/api/client.js` already
+matches the server setup above. Once it's running, open
+`http://localhost:5173`, sign up, and add a monitor.
 
 ### Running the local demo (watch an incident open and close)
 
@@ -247,37 +252,80 @@ actual building; Claude Code was support only. Full log of every real task:
 [`CODE0_NOTES.md`](./CODE0_NOTES.md). Plan summaries for each approved task
 are also kept under [`.code0/tasks/`](./.code0/tasks/).
 
-Two tasks are fully written up in `CODE0_NOTES.md` right now:
+Five tasks, one of each kind, picked from the full log:
 
-**Task 1 — reviewing the Mongoose models.** Code0 initially refused the
-task outright, because it had read `CLAUDE.md` (the private planning file)
-and followed the rule there that Claude Code shouldn't do section 9 tasks —
-it didn't yet know *it* was Code0, not Claude Code. One line added to
-`CLAUDE.md` fixed that. On the second attempt it correctly found that the
-scheduler's query (`isPaused` + `nextCheckAt`) had no matching compound
-index, and that the incidents list had no index at all beyond the
-one-open-incident constraint — both real gaps, both fixed. It missed that
-`rootCause`/`resolutionNotes` weren't in the `Incident` model yet; that was
-added on top of what Code0 suggested.
+**Task 3 — Monitor API** *(API creation)*. Reviewing Code0's plan before
+any code was written caught a real bug: the plan would have derived the
+update schema from `createMonitorSchema.partial()`, but in Zod 4,
+`.partial()` keeps the original field defaults — so renaming a paused
+15-minute monitor would have silently un-paused it and reset its interval
+to 5 minutes. Code0 rewrote the update schema with no defaults instead, and
+added a test for it. It also added the 2048-character URL limit and a
+400 on an empty PATCH body, both requested before approval. It was asked
+not to commit, and committed anyway, as 4 commits named after its own
+subtasks. 21 of 21 tests passed, plus 35 manual checks against the real
+server with two throwaway accounts — including that another user gets a
+404 on every route for someone else's monitor, with that monitor
+unchanged afterwards.
 
-**Task 2 — the auth API.** Code0 proposed a plan that needed 7 changes
-before approval (the specifics aren't filled in in `CODE0_NOTES.md` yet).
-It then built the whole feature — validation, `requireAuth` middleware, the
-controller and routes, rate limiting, and tests — in one go, and committed
-it itself with a commit message that only named its last sub-task even
-though the commit held all 14 files; that message was rewritten before
-pushing. All 8 tests passed, and a manual pass against the real server
-(signup, duplicate email, bad input, login, wrong password, the 73-byte
-password edge case, malformed JSON, the 11th rate-limited request) matched
-every rule in `CLAUDE.md`.
+**Task 4 — URL safety (SSRF protection)** *(problem-solving)*. Code0's
+first plan had a bug that would only show up on Linux: `new
+URL("http://[::1]").hostname` keeps the brackets, so `net.isIP("[::1]")`
+returns `0` and the address falls through to a DNS lookup — which happens
+to return `::1` on Windows (so the address still gets blocked and the
+tests pass), but fails on Linux, where a failed lookup is treated as safe,
+letting `http://[::1]` straight through. The plan was rejected and sent
+back with two changes: strip the brackets before calling `net.isIP`, with
+a test that blocks `[::1]` even when the injected DNS lookup is made to
+fail; and also block the older IPv4-compatible IPv6 form
+(`::127.0.0.1` → `::7f00:1`). Code0 applied both (and committed again,
+despite being asked not to). 38 of 38 tests passed, plus 34 additional
+tricky addresses tested by hand, including several numeric-IP obfuscation
+tricks (`2130706433`, `0x7f.1`, octal `017700000001`) that were correctly
+blocked.
 
-**TODO:** `CODE0_NOTES.md` doesn't yet have write-ups for tasks 3 through
-12 (monitor API, URL safety, incident rules & checker, scheduler, incidents
-& dashboard APIs, the React app, the test-gap pass, a real debugging
-session, and the refactor review) even though the underlying work for most
-of them is done and committed. Before picking the final "best 5" for
-submission, those entries need to be filled in from what actually happened
-in each of those sessions — this README deliberately doesn't invent them.
+**Task 7 — tracing the scheduler-to-incident flow, plus the incident notes
+and dashboard APIs** *(code understanding)*. Ownership of an incident is
+checked through its monitor (not directly), so another user's incident
+also returns a plain 404. The dashboard computes 24-hour uptime for every
+monitor in a single MongoDB aggregation rather than one query per monitor.
+62 of 62 tests passed, and manual checks against the real server
+confirmed the uptime math (3 successes and 1 failure in 24 hours gave
+75%, a check older than 24 hours was correctly excluded), a monitor with
+no checks showed `null`, and editing another user's incident returned 404
+leaving it unchanged.
+
+**Task 10 — finding missing tests, and a real flaky-test bug**
+*(testing)*. Every category in section 8's minimum-tests list already had
+coverage; comparing against other rules in `CLAUDE.md` instead turned up 3
+untested cases (an invalid `intervalMinutes`, incident notes over 1000
+characters, and the scheduler's handling of the duplicate-key error when
+an incident is already open), each closed with a new test. Separately,
+`npm test` sometimes failed because `monitors.test.js` didn't even start —
+caused by every test file spinning up its own in-memory MongoDB in
+parallel, with some missing `mongodb-memory-server`'s 10-second startup
+limit under that contention (a different file failed each time), compounded
+by real DNS lookups in the monitor tests occasionally exceeding Vitest's
+5-second default test timeout under the same load. Fixed with
+`fileParallelism: false` and `testTimeout: 20000` in `vitest.config.js`.
+65 of 65 tests passed afterward.
+
+**Task 11 — debugging 3 real bugs in the checker** *(debugging)*. Given
+3 bugs already found by testing (an uppercase `HTTPS://` always failing,
+a slow-trickle server never timing out because Node's `timeout` option is
+an idle timer that every byte resets, and a large response body still
+downloading for seconds after the result was already returned), Code0
+correctly diagnosed all three causes before touching any code, then fixed
+them by comparing `new URL(url).protocol` instead of a case-sensitive
+string prefix, replacing the idle timer with a hard total deadline, and
+calling `res.destroy()` instead of draining the body. Two changes were
+requested before accepting the fix: test the real effect (the server
+seeing its connection close) rather than counting bytes, which would be
+flaky; and make the hard deadline cover the whole check, including the
+SSRF DNS lookup. 51 of 51 tests passed. Claude Code's review then found
+one more gap: if the deadline fires *during* that DNS lookup, the HTTP
+request could still start afterward with no limit. Code0 fixed it in the
+final review (Task 12).
 
 Claude Code's own role, honestly: Claude Code (Anthropic) wrote the starter
 backend (models, app.js, server.js) and the project plan, created the local

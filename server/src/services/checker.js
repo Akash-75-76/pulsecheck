@@ -64,6 +64,7 @@ export async function runCheck(url, { timeoutMs = DEFAULT_TIMEOUT_MS } = {}) {
 
   const timeout = new Promise((resolve) => {
     timer = setTimeout(() => {
+      timedOut = true;
       if (activeReq) {
         activeReq.destroy(new Error("Request timed out"));
       }
