@@ -67,6 +67,16 @@ describe("POST /api/monitors", () => {
     expect(res.status).toBe(400);
   });
 
+  it("rejects an intervalMinutes that isn't 1, 5 or 15", async () => {
+    const { token } = await createUserAndToken();
+    const res = await request(app)
+      .post("/api/monitors")
+      .set(authed(token))
+      .send({ name: "x", url: "https://example.com", intervalMinutes: 7 });
+
+    expect(res.status).toBe(400);
+  });
+
   it("rejects a url over 2048 characters", async () => {
     const { token } = await createUserAndToken();
     const longUrl = "https://example.com/" + "a".repeat(2050);

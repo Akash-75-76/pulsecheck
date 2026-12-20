@@ -48,6 +48,19 @@ describe("PATCH /api/incidents/:id", () => {
     expect(res.body.resolutionNotes).toBe("Increased pool size");
   });
 
+  it("rejects a rootCause over 1000 characters", async () => {
+    const { token, userId } = await createUserAndToken();
+    const monitor = await Monitor.create({ user: userId, name: "x", url: "https://example.com" });
+    const incident = await Incident.create({ monitor: monitor._id, isOpen: true });
+
+    const res = await request(app)
+      .patch(`/api/incidents/${incident._id}`)
+      .set(authed(token))
+      .send({ rootCause: "a".repeat(1001) });
+
+    expect(res.status).toBe(400);
+  });
+
   it("rejects an empty body", async () => {
     const { token, userId } = await createUserAndToken();
     const monitor = await Monitor.create({ user: userId, name: "x", url: "https://example.com" });

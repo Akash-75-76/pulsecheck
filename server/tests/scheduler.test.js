@@ -133,6 +133,28 @@ describe("runSchedulerPass", () => {
     expect(badChecks).toHaveLength(0);
   });
 
+  it("doesn't crash when opening an incident collides with one already open", async () => {
+    const monitor = await makeMonitor({ consecutiveFailures: 1 });
+    await Incident.create({ monitor: monitor._id, isOpen: true, cause: "pre-existing" });
+
+    runCheck.mockResolvedValueOnce({
+      ok: false,
+      statusCode: null,
+      responseTimeMs: 10,
+      error: "boom",
+    });
+
+    await expect(runSchedulerPass()).resolves.toBeUndefined();
+
+    const updated = await Monitor.findById(monitor._id);
+    expect(updated.consecutiveFailures).toBe(2);
+    expect(updated.status).toBe("down");
+
+    const incidents = await Incident.find({ monitor: monitor._id });
+    expect(incidents).toHaveLength(1);
+    expect(incidents[0].cause).toBe("pre-existing");
+  });
+
   it("never checks a monitor that was paused between the find and the claim", async () => {
     const monitor = await makeMonitor({ isPaused: false });
     const staleSnapshot = {
