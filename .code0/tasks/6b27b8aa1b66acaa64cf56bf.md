@@ -11,7 +11,7 @@ Repositories: Akash-75-76/PulseCheck
 - [x] Monitor detail page
 - [x] Mobile styling and build verification
 - [x] Close the 3 gaps found vs section 8 and other explicit rules
-- [ ] Explain and verify the npm test flakiness fix
+- [x] Explain and verify the npm test flakiness fix
 - [ ] Review server/src, fix high-importance findings
 - [ ] Write README.md
 
