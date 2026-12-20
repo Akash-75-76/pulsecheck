@@ -80,6 +80,9 @@ export function IncidentCard({ incident, onUpdated }) {
       ) : (
         <div className="incident-notes">
           <p>
+            <strong>What failed:</strong> {incident.cause || "Not recorded"}
+          </p>
+          <p>
             <strong>Root cause:</strong> {incident.rootCause || "Not recorded"}
           </p>
           <p>

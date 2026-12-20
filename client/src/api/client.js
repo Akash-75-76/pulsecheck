@@ -35,7 +35,10 @@ export async function apiRequest(path, { method = "GET", body } = {}) {
     throw new ApiError("Could not reach the server. Check your connection.", 0, {});
   }
 
-  if (res.status === 401) {
+  // Only a request that was actually carrying a token can have that token
+  // rejected - a 401 from a request with no token (e.g. login with a wrong
+  // password) is a normal API error, not a session expiring.
+  if (res.status === 401 && token) {
     handleUnauthorized();
     throw new ApiError("Session expired. Please log in again.", 401, {});
   }

@@ -14,6 +14,7 @@ export default function DashboardPage() {
   const [totals, setTotals] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [actionError, setActionError] = useState("");
   const [formMode, setFormMode] = useState(null); // null | "add" | the monitor being edited
 
   const load = useCallback(async ({ showLoading } = {}) => {
@@ -55,16 +56,26 @@ export default function DashboardPage() {
   }
 
   async function handleTogglePause(monitor) {
-    await updateMonitor(monitor.id, { isPaused: !monitor.isPaused });
-    await load({ showLoading: false });
+    setActionError("");
+    try {
+      await updateMonitor(monitor.id, { isPaused: !monitor.isPaused });
+      await load({ showLoading: false });
+    } catch (err) {
+      setActionError(err.message || "Could not update the monitor.");
+    }
   }
 
   async function handleDelete(monitor) {
     if (!window.confirm(`Delete "${monitor.name}"? This also deletes its checks and incidents.`)) {
       return;
     }
-    await deleteMonitor(monitor.id);
-    await load({ showLoading: false });
+    setActionError("");
+    try {
+      await deleteMonitor(monitor.id);
+      await load({ showLoading: false });
+    } catch (err) {
+      setActionError(err.message || "Could not delete the monitor.");
+    }
   }
 
   if (loading) {
@@ -94,11 +105,23 @@ export default function DashboardPage() {
         <button onClick={() => setFormMode("add")}>Add monitor</button>
       </div>
 
+      {actionError && (
+        <p className="form-error" role="alert">
+          {actionError}
+        </p>
+      )}
+
       {formMode === "add" && (
-        <MonitorForm submitLabel="Add monitor" onSubmit={handleCreate} onCancel={() => setFormMode(null)} />
+        <MonitorForm
+          key="add"
+          submitLabel="Add monitor"
+          onSubmit={handleCreate}
+          onCancel={() => setFormMode(null)}
+        />
       )}
       {formMode && formMode !== "add" && (
         <MonitorForm
+          key={formMode.id}
           initialValues={formMode}
           submitLabel="Save changes"
           onSubmit={(values) => handleUpdate(formMode.id, values)}
