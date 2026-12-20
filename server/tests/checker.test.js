@@ -1,6 +1,7 @@
-import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 import http from "node:http";
 import { runCheck } from "../src/services/checker.js";
+import * as urlSafety from "../src/utils/urlSafety.js";
 
 function startServer(handler) {
   return new Promise((resolve) => {
@@ -169,6 +170,29 @@ describe("runCheck", () => {
     expect(result.ok).toBe(true);
     expect(serverSawClose).toBe(true);
     expect(closedAt - returnedAt).toBeLessThan(500);
+  });
+
+  it("stops before starting the HTTP request if the deadline fires during the isUrlSafe lookup", async () => {
+    let serverSawRequest = false;
+    const { server, url } = await startServer((req, res) => {
+      serverSawRequest = true;
+      res.writeHead(200);
+      res.end("should not be reached");
+    });
+
+    const spy = vi
+      .spyOn(urlSafety, "isUrlSafe")
+      .mockImplementation(() => new Promise((resolve) => setTimeout(() => resolve({ safe: true }), 500)));
+
+    const result = await runCheck(url, { timeoutMs: 50 });
+    // Let the slow isUrlSafe actually resolve before checking the server never saw a request.
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    await closeServer(server);
+    spy.mockRestore();
+
+    expect(result.ok).toBe(false);
+    expect(result.error).toMatch(/timed out/i);
+    expect(serverSawRequest).toBe(false);
   });
 
   it("blocks an unsafe URL before ever reaching the server", async () => {

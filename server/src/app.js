@@ -9,7 +9,8 @@ import dashboardRoutes from "./routes/dashboardRoutes.js";
 const app = express();
 
 app.use(helmet());
-app.use(cors({ origin: process.env.CLIENT_URL }));
+// Fails closed (no origin allowed) rather than open if CLIENT_URL isn't set.
+app.use(cors({ origin: process.env.CLIENT_URL || false }));
 app.use(express.json({ limit: "10kb" }));
 
 app.get("/api/health", (req, res) => res.json({ status: "ok" }));

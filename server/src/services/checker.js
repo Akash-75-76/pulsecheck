@@ -8,10 +8,12 @@ export async function runCheck(url, { timeoutMs = DEFAULT_TIMEOUT_MS } = {}) {
   const overallStart = Date.now();
   let activeReq = null;
   let timer;
+  let timedOut = false;
 
   const work = (async () => {
     try {
       const safety = await isUrlSafe(url);
+      if (timedOut) return; // the deadline already fired while this was resolving; never start the request
       if (!safety.safe) {
         return {
           ok: false,
