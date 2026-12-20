@@ -4,7 +4,8 @@
   "description": "",
   "scripts": {
     "test": "vitest run",
-    "dev": "node --watch --env-file=.env src/server.js"
+    "dev": "node --watch --env-file=.env src/server.js",
+    "demo-target": "node scripts/demo-target.js"
   },
   "keywords": [],
   "author": "",

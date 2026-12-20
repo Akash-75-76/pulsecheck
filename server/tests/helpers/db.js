@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import { MongoMemoryServer } from "mongodb-memory-server";
 import User from "../../src/models/User.js";
+import Incident from "../../src/models/Incident.js";
 
 let mongoServer;
 
@@ -8,6 +9,7 @@ export async function connectTestDB() {
   mongoServer = await MongoMemoryServer.create();
   await mongoose.connect(mongoServer.getUri());
   await User.init();
+  await Incident.init();
 }
 
 export async function clearTestDB() {
