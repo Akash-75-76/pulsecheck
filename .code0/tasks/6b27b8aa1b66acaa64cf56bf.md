@@ -8,7 +8,7 @@ Repositories: Akash-75-76/PulseCheck
 - [x] API wrapper, auth context, routing shell
 - [x] Login and Signup pages
 - [x] Dashboard page
-- [ ] Monitor detail page
+- [x] Monitor detail page
 - [ ] Mobile styling and build verification
 - [ ] Close the 3 gaps found vs section 8 and other explicit rules
 - [ ] Explain and verify the npm test flakiness fix
