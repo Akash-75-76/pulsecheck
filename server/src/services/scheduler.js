@@ -10,10 +10,10 @@ const LOOP_INTERVAL_MS = 15_000;
 let intervalHandle = null;
 let isRunning = false;
 
-async function claimMonitor(monitor) {
+export async function claimMonitor(monitor) {
   try {
     return await Monitor.findOneAndUpdate(
-      { _id: monitor._id, nextCheckAt: monitor.nextCheckAt },
+      { _id: monitor._id, nextCheckAt: monitor.nextCheckAt, isPaused: false },
       { nextCheckAt: new Date(Date.now() + monitor.intervalMinutes * 60_000) },
       { returnDocument: "after" }
     );

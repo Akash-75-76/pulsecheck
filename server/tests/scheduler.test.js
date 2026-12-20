@@ -10,7 +10,7 @@ vi.mock("../src/services/checker.js", () => ({
 }));
 
 import { runCheck } from "../src/services/checker.js";
-import { runSchedulerPass } from "../src/services/scheduler.js";
+import { runSchedulerPass, claimMonitor } from "../src/services/scheduler.js";
 
 beforeAll(async () => {
   await connectTestDB();
@@ -131,5 +131,28 @@ describe("runSchedulerPass", () => {
 
     const badChecks = await Check.find({ monitor: badMonitor._id });
     expect(badChecks).toHaveLength(0);
+  });
+
+  it("never checks a monitor that was paused between the find and the claim", async () => {
+    const monitor = await makeMonitor({ isPaused: false });
+    const staleSnapshot = {
+      _id: monitor._id,
+      nextCheckAt: monitor.nextCheckAt,
+      intervalMinutes: monitor.intervalMinutes,
+    };
+
+    // Simulate the monitor being paused right after the scheduler's find step read it
+    await Monitor.updateOne({ _id: monitor._id }, { isPaused: true });
+
+    const claimed = await claimMonitor(staleSnapshot);
+    expect(claimed).toBeNull();
+    expect(runCheck).not.toHaveBeenCalled();
+
+    const checks = await Check.find({ monitor: monitor._id });
+    expect(checks).toHaveLength(0);
+
+    const stillPaused = await Monitor.findById(monitor._id);
+    expect(stillPaused.isPaused).toBe(true);
+    expect(stillPaused.nextCheckAt.getTime()).toBe(monitor.nextCheckAt.getTime());
   });
 });
