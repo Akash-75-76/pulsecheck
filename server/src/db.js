@@ -10,7 +10,8 @@ export function connectDB() {
     const uri = process.env.MONGO_URI || process.env.MONGODB_URI;
     if (!uri) return Promise.reject(new Error("MONGO_URI is not set"));
     connecting = mongoose
-      .connect(uri, { maxPoolSize: 5, serverSelectionTimeoutMS: 8000 })
+      // A fixed database name, so a cluster shared with other projects stays tidy.
+      .connect(uri, { dbName: "pulsecheck", maxPoolSize: 5, serverSelectionTimeoutMS: 8000 })
       .finally(() => {
         connecting = null;
       });

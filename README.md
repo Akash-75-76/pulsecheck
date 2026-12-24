@@ -12,9 +12,8 @@ You can try it without an account: start the guest demo, press **Break it**,
 and watch two failed checks open an incident.
 
 > PulseCheck started as a technical assessment for Frigga Cloud. The version I
-> submitted is kept under the tag
-> [`frigga-submission`](https://github.com/Akash-75-76/pulsecheck/tree/frigga-submission).
-> Everything after that tag (the guest demo, the new interface, hosting on
+> submitted is [commit 76e809b](https://github.com/Akash-75-76/pulsecheck/tree/76e809b).
+> Everything after that commit (the guest demo, the new interface, hosting on
 > Vercel and the safer limits) was added later, with Claude as the AI coding tool.
 
 ## The problem
