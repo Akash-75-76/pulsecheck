@@ -588,6 +588,7 @@ h1 .status {
 }
 
 .chart {
+  min-height: 254px;
   padding: 0.5rem 0.5rem 0.25rem 0;
   border: 1px solid var(--grid-strong);
   background: #fffdfc;
