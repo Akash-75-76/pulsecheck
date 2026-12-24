@@ -1,47 +1,68 @@
 import Monitor from "../models/Monitor.js";
 import Check from "../models/Check.js";
 import Incident from "../models/Incident.js";
+import { DAY_MS } from "../config.js";
+import { percent } from "../utils/numbers.js";
 
-const UPTIME_WINDOW_MS = 24 * 60 * 60 * 1000;
+const RECENT_CHECKS = 30;
 
 export async function getDashboard(req, res) {
-  const monitors = await Monitor.find({ user: req.userId }).sort({ createdAt: -1 });
+  const monitors = await Monitor.find({ user: req.userId }).sort({ _id: -1 });
   const monitorIds = monitors.map((m) => m._id);
 
-  const totals = {
-    monitors: monitors.length,
-    up: monitors.filter((m) => m.status === "up").length,
-    down: monitors.filter((m) => m.status === "down").length,
-    paused: monitors.filter((m) => m.isPaused).length,
-    openIncidents: await Incident.countDocuments({ monitor: { $in: monitorIds }, isOpen: true }),
-  };
-
-  const since = new Date(Date.now() - UPTIME_WINDOW_MS);
-  const stats = await Check.aggregate([
-    { $match: { monitor: { $in: monitorIds }, checkedAt: { $gte: since } } },
-    {
-      $group: {
-        _id: "$monitor",
-        total: { $sum: 1 },
-        successful: { $sum: { $cond: ["$ok", 1, 0] } },
+  const [openIncidents, stats] = await Promise.all([
+    Incident.find({ monitor: { $in: monitorIds }, isOpen: true }).sort({ startedAt: -1 }),
+    // One query for every monitor together: the day's uptime and the last checks.
+    Check.aggregate([
+      { $match: { monitor: { $in: monitorIds }, checkedAt: { $gte: new Date(Date.now() - DAY_MS) } } },
+      {
+        $group: {
+          _id: "$monitor",
+          total: { $sum: 1 },
+          successful: { $sum: { $cond: ["$ok", 1, 0] } },
+          recent: {
+            $topN: {
+              n: RECENT_CHECKS,
+              sortBy: { checkedAt: -1 },
+              output: { ok: "$ok", ms: "$responseTimeMs", at: "$checkedAt", sample: "$sample" },
+            },
+          },
+        },
       },
-    },
+    ]),
   ]);
   const statsByMonitor = new Map(stats.map((s) => [s._id.toString(), s]));
+  const active = monitors.filter((m) => !m.isPaused);
 
-  const monitorsWithUptime = monitors.map((monitor) => {
-    const stat = statsByMonitor.get(monitor._id.toString());
-    const uptimePercent = stat ? Math.round((stat.successful / stat.total) * 10000) / 100 : null;
-
-    return {
-      id: monitor._id,
-      name: monitor.name,
-      url: monitor.url,
-      status: monitor.status,
-      isPaused: monitor.isPaused,
-      uptimePercent,
-    };
+  return res.json({
+    totals: {
+      monitors: monitors.length,
+      up: active.filter((m) => m.status === "up").length,
+      down: active.filter((m) => m.status === "down").length,
+      paused: monitors.length - active.length,
+      openIncidents: openIncidents.length,
+    },
+    openIncidents: openIncidents.map((incident) => ({
+      id: incident._id,
+      monitorId: incident.monitor,
+      cause: incident.cause,
+      startedAt: incident.startedAt,
+    })),
+    monitors: monitors.map((monitor) => {
+      const stat = statsByMonitor.get(monitor._id.toString());
+      return {
+        id: monitor._id,
+        name: monitor.name,
+        url: monitor.url,
+        intervalMinutes: monitor.intervalMinutes,
+        status: monitor.status,
+        isPaused: monitor.isPaused,
+        nextCheckAt: monitor.nextCheckAt,
+        demoHealthy: monitor.demo ? monitor.demo.healthy : null,
+        uptimePercent: percent(stat?.successful, stat?.total),
+        // Oldest first, the way a chart is read.
+        recent: (stat?.recent ?? []).reverse(),
+      };
+    }),
   });
-
-  return res.json({ totals, monitors: monitorsWithUptime });
 }

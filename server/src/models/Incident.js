@@ -8,6 +8,8 @@ const incidentSchema = new mongoose.Schema({
   resolvedAt: Date,
   rootCause: { type: String, maxlength: 1000 },
   resolutionNotes: { type: String, maxlength: 1000 },
+  sample: { type: Boolean, default: undefined },
+  expiresAt: { type: Date, expires: 0 },
 });
 
 // The database itself allows only one open incident per monitor

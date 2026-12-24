@@ -1,11 +1,12 @@
-import mongoose from "mongoose";
 import app from "./app.js";
+import { checkEnv, connectDB } from "./db.js";
 import { start as startScheduler } from "./services/scheduler.js";
 
-const { MONGO_URI, PORT = 5000 } = process.env;
+const { PORT = 5000 } = process.env;
 
 try {
-  await mongoose.connect(MONGO_URI);
+  checkEnv();
+  await connectDB();
   startScheduler();
   app.listen(PORT, () => console.log(`API running on http://localhost:${PORT}`));
 } catch (err) {

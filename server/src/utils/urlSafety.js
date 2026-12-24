@@ -1,3 +1,4 @@
+import dnsCallback from "node:dns";
 import dns from "node:dns/promises";
 import net from "node:net";
 
@@ -56,6 +57,12 @@ export function isBlockedIPv6(ip) {
   const compatibleHex = lower.match(/^::([0-9a-f]{1,4}):([0-9a-f]{1,4})$/);
   if (compatibleHex) return isBlockedIPv4(hexPairToIPv4(compatibleHex[1], compatibleHex[2]));
 
+  // Addresses that carry an IPv4 address inside them, or tunnel to one.
+  if (/^2002:/.test(lower)) return true; // 6to4 2002::/16
+  if (/^2001:0{0,4}:/.test(lower)) return true; // Teredo 2001::/32
+  if (/^64:ff9b:/.test(lower)) return true; // NAT64
+
+  if (/^ff/.test(lower)) return true; // multicast ff00::/8
   if (/^f[cd]/.test(lower)) return true; // unique local fc00::/7
   if (/^fe[89ab]/.test(lower)) return true; // link-local fe80::/10
 
@@ -116,12 +123,27 @@ export async function isUrlSafe(urlString, { lookup = dns.lookup } = {}) {
     return { safe: true };
   }
 
-  for (const { address, family } of addresses) {
-    const blocked = family === 6 ? isBlockedIPv6(address) : isBlockedIPv4(address);
-    if (blocked) {
-      return { safe: false, reason: "URL resolves to a private or reserved address" };
-    }
+  if (addresses.some(isBlocked)) {
+    return { safe: false, reason: "URL resolves to a private or reserved address" };
   }
 
   return { safe: true };
+}
+
+function isBlocked({ address, family }) {
+  return family === 6 ? isBlockedIPv6(address) : isBlockedIPv4(address);
+}
+
+// Given to http.get as its own DNS lookup. isUrlSafe looks at a name first, but
+// the name could point somewhere else a moment later (DNS rebinding). This runs
+// at the moment of connecting, so the address that is checked is the address used.
+export function safeLookup(hostname, options, callback) {
+  dnsCallback.lookup(hostname, { ...options, all: true }, (err, addresses) => {
+    if (err) return callback(err);
+    if (!isAllowPrivateUrls() && addresses.some(isBlocked)) {
+      return callback(new Error("URL resolves to a private or reserved address"));
+    }
+    if (options.all) return callback(null, addresses);
+    return callback(null, addresses[0].address, addresses[0].family);
+  });
 }

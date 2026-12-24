@@ -23,7 +23,12 @@ describe("POST /api/auth/signup", () => {
 
     expect(res.status).toBe(201);
     expect(res.body.token).toBeTypeOf("string");
-    expect(res.body.user).toEqual({ id: expect.any(String), email: credentials.email });
+    expect(res.body.user).toEqual({
+      id: expect.any(String),
+      email: credentials.email,
+      isGuest: false,
+      expiresAt: null,
+    });
     expect(JSON.stringify(res.body)).not.toMatch(/passwordHash/i);
   });
 

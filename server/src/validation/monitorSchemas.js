@@ -32,6 +32,8 @@ export const updateMonitorSchema = z
   })
   .refine((data) => Object.keys(data).length > 0, "At least one field is required");
 
+export const demoHealthSchema = z.object({ healthy: z.boolean() });
+
 export const idParamSchema = z.object({
   id: z.string().regex(/^[0-9a-fA-F]{24}$/, "Invalid id"),
 });

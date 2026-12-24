@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { isUrlSafe } from "../src/utils/urlSafety.js";
+import { isUrlSafe, isBlockedIPv6, safeLookup } from "../src/utils/urlSafety.js";
 
 function rejectingLookup() {
   return async () => {
@@ -115,5 +115,25 @@ describe("isUrlSafe — ALLOW_PRIVATE_URLS", () => {
       process.env.ALLOW_PRIVATE_URLS = originalAllow;
       process.env.NODE_ENV = originalEnv;
     }
+  });
+});
+
+describe("addresses that hide another address", () => {
+  it.each(["2002:7f00:1::", "2001:0:4136:e378::1", "2001::1", "64:ff9b::7f00:1", "ff02::1"])("blocks %s", (ip) => {
+    expect(isBlockedIPv6(ip)).toBe(true);
+  });
+
+  it.each(["2001:4860:4860::8888", "2606:4700:4700::1111"])("allows %s", (ip) => {
+    expect(isBlockedIPv6(ip)).toBe(false);
+  });
+});
+
+describe("safeLookup", () => {
+  const lookup = (host, options) =>
+    new Promise((resolve) => safeLookup(host, options, (err, ...rest) => resolve([err, ...rest])));
+
+  it("refuses to connect when the name points to this machine", async () => {
+    const [err] = await lookup("localhost", { all: true });
+    expect(err.message).toMatch(/private or reserved/);
   });
 });

@@ -8,10 +8,14 @@ recovers, and lets you record what actually caused it and how you fixed it.
 PulseCheck doesn't just tell you a site is down. It records what failed, for
 how long, and what fixed it.
 
-Built as a technical assessment for the Software Developer Intern role at
-Frigga Cloud, using the MERN stack (MongoDB, Express, React, Node) with
-[Code0](https://marketplace.visualstudio.com/items?itemName=frigga.code0) as
-the main development tool.
+You can try it without an account: start the guest demo, press **Break it**,
+and watch two failed checks open an incident.
+
+> PulseCheck started as a technical assessment for Frigga Cloud. The version I
+> submitted is kept under the tag
+> [`frigga-submission`](https://github.com/Akash-75-76/pulsecheck/tree/frigga-submission).
+> Everything after that tag (the guest demo, the new interface, hosting on
+> Vercel and the safer limits) was added later, with Claude as the AI coding tool.
 
 ## The problem
 
@@ -23,31 +27,29 @@ automatically, and keeps the root cause and the fix with it.
 
 ## Features
 
-- Sign up / log in with a JWT, kept in `localStorage`
-- Create, list, edit, pause, resume and delete monitors (max 20 per user)
-- Automatic checks on a 1/5/15-minute schedule, each with a 10-second timeout
-- An SSRF check on every monitor URL — at save time and again right before
-  each request — so the server can't be turned into a tool for probing
-  internal addresses
-- Incidents open automatically after 2 consecutive failures and close on the
-  next success, with editable root cause and resolution notes
-- A dashboard: totals (monitors, up, down, paused, open incidents) and each
-  monitor's 24-hour uptime %
-- A monitor detail page: a response-time chart, recent checks, and incidents
-  with duration
-- A small local "demo target" server you can flip between healthy and
-  failing, to watch an incident open and close live
-- Automated tests for the incident rules, URL safety, auth, monitors, the
-  checker and the scheduler
+- A guest demo with a practice API you can break and fix yourself. Guests are
+  deleted after 24 hours, or keep their monitors by signing up
+- Create, edit, pause, resume, delete and "Check now" (20 monitors per account,
+  5 per guest)
+- Automatic checks every 1, 5 or 15 minutes, each with a 10-second timeout
+- Incidents open after 2 failures in a row and close on the next success, with
+  room for the cause and the fix
+- A dashboard where every check is one heartbeat and an outage is a flat line
+- A page per monitor: uptime for a day and a week, a response-time chart with
+  the outages marked, incidents and recent checks
+- Protection against SSRF, including DNS rebinding, so the server can't be used
+  to reach internal addresses
+- Limits per person, per address and for the whole site
 
 ## Tech stack
 
-**Server:** Node.js, Express 5, Mongoose 9 (MongoDB), Zod 4 (validation),
-jsonwebtoken + bcryptjs (auth), Helmet + CORS + express-rate-limit, Vitest +
-Supertest + mongodb-memory-server (tests).
+**Server:** Node.js, Express 5, Mongoose 9 (MongoDB), Zod 4, jsonwebtoken and
+bcryptjs, Helmet, Vitest, Supertest and mongodb-memory-server.
 
-**Client:** React 18 + Vite (JavaScript, no TypeScript), React Router,
-Recharts for the response-time chart, plain CSS — no UI library.
+**Client:** React 19 and Vite (JavaScript), React Router 7, Recharts for the
+response-time chart, plain CSS.
+
+**Hosting:** Vercel Functions, Vercel Schedules and MongoDB Atlas, all on free plans.
 
 ## Architecture
 
@@ -67,10 +69,18 @@ Recharts for the response-time chart, plain CSS — no UI library.
                                               └─────────────────────┘   timeout            └────────────────────┘
 ```
 
-The scheduler runs inside the same Node process as the API (started from
-`server.js` after the database connects), not as a separate service — simple
-for this project's size, at the cost of the scheduler stopping if the
-process does (see Known limitations).
+On your computer the scheduler is a loop inside the API process
+(`server.js`). A free host has no process that stays awake, so the live site
+starts the same scheduler pass in two other ways:
+
+- `api/scheduled.js` runs every 15 minutes through Vercel Schedules. That is the
+  shortest interval on the free plan. The function has no public address.
+- While someone has PulseCheck open, the page asks for fresh data every 10
+  seconds, and those requests start a pass after the answer is sent. One atomic
+  update in MongoDB makes sure that only one pass starts every 10 seconds, no
+  matter how many people are watching.
+
+Both can overlap safely, because each monitor is claimed before it is checked.
 
 ## Setup
 
@@ -91,7 +101,8 @@ Edit `.env`:
 | `PORT` | API port (default `5000`) |
 | `MONGO_URI` | Your MongoDB connection string |
 | `JWT_SECRET` | Any long random string |
-| `CLIENT_URL` | Where the React app runs (default `http://localhost:5173`) — CORS only allows this origin |
+| `CLIENT_URL` | Only needed if the page runs on another address than the API |
+| `PUBLIC_URL` | Optional. The address of this API, used for the practice API |
 | `ALLOW_PRIVATE_URLS` | Set to `true` **only for the local demo** below, so a monitor can point at `localhost`. Ignored automatically if `NODE_ENV=production`. |
 
 ```
@@ -106,14 +117,13 @@ automatically once MongoDB connects.
 
 ```
 cd client
-copy .env.example .env
 npm install
 npm run dev
 ```
 
-The `copy` step is optional — the default in `client/src/api/client.js` already
-matches the server setup above. Once it's running, open
-`http://localhost:5173`, sign up, and add a monitor.
+Vite sends `/api` to the server on port 5000, so the client needs no `.env`. Open
+`http://localhost:5173` and start the guest demo. For the practice API to work on
+your computer, set `ALLOW_PRIVATE_URLS=true` in `server/.env`.
 
 ### Running the local demo (watch an incident open and close)
 
@@ -147,23 +157,33 @@ needed here.
 The client has no automated tests yet; `cd client && npm run build` at least
 confirms it compiles.
 
+## Deploying to Vercel
+
+Import the repository. `vercel.json` has all the settings. Add two environment
+variables: `MONGO_URI` and `JWT_SECRET`.
+
 ## API
 
-All routes except health, signup and login need `Authorization: Bearer <token>`.
+All routes except health, signup, login and guest need `Authorization: Bearer <token>`.
 
 | Method | Route | Notes |
 |---|---|---|
 | GET | `/api/health` | |
-| POST | `/api/auth/signup` | 201; 409 if the email exists |
+| POST | `/api/auth/signup` | 201; 409 if the email exists. With a guest's token the guest becomes the account |
 | POST | `/api/auth/login` | 200; 401 with one generic message for wrong email or password |
+| POST | `/api/auth/guest` | 201; a guest with three monitors, deleted after 24 hours |
+| GET | `/api/auth/me` | who the token belongs to |
 | GET | `/api/monitors` | only the user's own |
-| POST | `/api/monitors` | 201; max 20 per user |
+| POST | `/api/monitors` | 201; max 20 per user, 5 per guest |
+| GET | `/api/monitors/:id` | one monitor with its uptime and response times |
 | PATCH | `/api/monitors/:id` | name, url, intervalMinutes, isPaused |
 | DELETE | `/api/monitors/:id` | 204; also deletes its checks and incidents |
+| POST | `/api/monitors/:id/check` | runs a check now; 409 if one is already running |
+| POST | `/api/monitors/:id/demo` | breaks or fixes the practice API |
 | GET | `/api/monitors/:id/checks` | newest first, limit 100 |
 | GET | `/api/monitors/:id/incidents` | newest first |
 | PATCH | `/api/incidents/:id` | rootCause, resolutionNotes (max 1000 chars each) |
-| GET | `/api/dashboard` | totals plus 24-hour uptime % per monitor |
+| GET | `/api/dashboard` | totals, open incidents, and per monitor the 24-hour uptime and last 30 checks |
 
 Every route scopes its query to the logged-in user; another user's resource
 returns a plain `404`, not a `403`, so its existence is never revealed.
@@ -188,6 +208,15 @@ An invalid id is always `400`, never a `500`.
   loopback, private, link-local or otherwise reserved address (covering
   IPv4, IPv6, and IPv4-mapped/IPv4-compatible IPv6). Otherwise this becomes a
   tool for scanning or hitting internal services from the outside.
+- **The address is checked at the moment of connecting.** A name can point to
+  a public address when it is saved and to an internal one a second later. The
+  request uses its own DNS lookup that refuses internal addresses, so the
+  address that was checked is the address that is used.
+- **Limits live in MongoDB, not in memory.** Several servers can run at once,
+  and a counter in memory would start at zero on each of them. One atomic
+  `$inc` counts and checks at the same time.
+- **Guests are deleted by the database.** Users, monitors and incidents of a
+  guest carry an `expiresAt` date with a TTL index. Signing up removes the date.
 - **Checks expire after 7 days.** `Check` documents have a TTL index, so the
   collection doesn't grow forever. The dashboard's uptime % only ever looks
   at the last 24 hours anyway, so this never affects anything the UI shows.
@@ -198,70 +227,38 @@ An invalid id is always `400`, never a `500`.
 
 ## Known limitations
 
-- **DNS can change between the safety check and the actual request.** The
-  SSRF check re-runs right before every check, but there's still a small gap
-  between resolving the hostname to check it and connecting to it
-  (DNS rebinding) — documented as an accepted limitation in the project plan, not
-  fixed here.
-- **A handful of IPv6 special-purpose ranges aren't blocked** (6to4
-  `2002::/16`, Teredo, NAT64 `64:ff9b::/96`) — the ones the project plan names
-  explicitly (loopback, private, link-local incl. the cloud metadata
-  address, IPv4-mapped/compatible forms) are covered; the full IANA registry
-  isn't.
-- **A monitor's URL change, pause, or delete that happens while a check for
-  it is already in flight** can still race with that check finishing — e.g.
-  a check started against the old URL can overwrite a status you just reset
-  by editing it. Identified during Task 7; not fixed, by design, in this
-  pass.
-- **Login responds very slightly faster for an unknown email than for a
-  wrong password** (the bcrypt comparison is skipped when there's no user to
-  compare against), a timing side-channel that could reveal whether an email
-  is registered even though the message is identical either way.
-- **The incident-ownership check (`PATCH /api/incidents/:id`) takes a
-  different number of database calls depending on whether the incident
-  exists at all vs. exists but belongs to someone else** — the same category
-  of timing side-channel as the login one above, just not previously
-  written down.
-- **The auth rate limit (10 requests / 15 min) is per-IP, in memory, and
-  resets on restart** — fine for a demo, not for a real deployment behind a
-  proxy or with multiple instances.
-- **No rate limiting outside the auth routes** — e.g. `POST /api/monitors`
-  triggers a real DNS lookup per request with nothing throttling it. Out of
-  the project plan's stated scope (only the auth routes were asked to be
-  rate-limited).
-- **Required environment variables like `JWT_SECRET` aren't checked at
-  startup** — a missing one fails confusingly on the first signup/login
-  attempt instead of immediately when the server starts.
-- **The scheduler runs inside the API process.** If the process sleeps or
-  restarts (common on free hosts), monitoring stops until it's back.
-- No password reset, email/Slack alerts, teams, public status pages or
-  multi-region checks (all explicitly out of scope — see Future scope).
+- **On the live site, checks can be late when nobody is looking.** Background
+  runs happen about every 15 minutes, so a 1-minute monitor is only checked every
+  minute while the page is open. With your own server it is always on time.
+- **Uptime counts checks, not minutes.** When checks are not evenly spread, the
+  percentage is an estimate.
+- **Checks come from one region**, so a local network problem looks like an outage.
+- **Changing a monitor while a check is running** can still lose a small edit to
+  its status. A result for an old URL is thrown away.
+- No password reset, alerts, teams or public status pages.
 
 ## Future scope
 
-Email or Slack alerts on incidents, team/multi-user accounts per monitor,
-public status pages, checks from multiple regions, password reset, and
-moving the scheduler to its own process so it survives the API restarting.
+Email or Slack alerts, public status pages, checks from several regions and
+password reset.
 
 ## Screenshots
 
-**Login:** the login page, with a link to sign up.
+**First page**
 
-![Login page](docs/screenshots/login.png)
+![First page](docs/screenshots/login.png)
 
-**Dashboard:** summary cards and the monitor list, with one monitor up, one down and one paused, and the 24-hour uptime of each.
+**Dashboard, with the practice API broken**
 
 ![Dashboard](docs/screenshots/dashboard.png)
 
-**Monitor detail:** the response-time chart and recent checks for a monitor that failed and then recovered.
+**One monitor**
 
-![Monitor detail](docs/screenshots/monitor-detail.png)
-
-**Incident notes:** a resolved incident showing its duration, what failed, the root cause and the resolution.
-
-![Incident notes](docs/screenshots/incident-notes.png)
+![One monitor](docs/screenshots/monitor-detail.png)
 
 ## AI development experience
+
+This part is about the version submitted for the assessment.
 
 Frigga requires using Code0 (their own VS Code extension), which did the
 actual building; Claude Code was support only. Full log of every real task:
@@ -278,7 +275,8 @@ Five tasks, one of each kind, picked from the full log:
 | 10. Missing tests | Found 3 untested rules and fixed flaky tests | Ran the full test suite on my laptop | 65 of 65 tests passed |
 | 11. Checker bugs | Explained and fixed 3 real bugs | An `HTTPS://` address in capitals shows Up | 51 of 51 tests passed |
 
-Test counts are from when each task was finished. The final suite has 66 tests.
+Test counts are from when each task was finished. The submitted version had 66
+tests. There are 86 now.
 
 **Task 3 — Monitor API** *(API creation)*. Reviewing Code0's plan before
 any code was written caught a real bug: the plan would have derived the

@@ -1,8 +1,17 @@
 import http from "node:http";
 import https from "node:https";
-import { isUrlSafe } from "../utils/urlSafety.js";
+import { isUrlSafe, safeLookup } from "../utils/urlSafety.js";
 
 const DEFAULT_TIMEOUT_MS = 10_000;
+
+const REQUEST_OPTIONS = {
+  // Many APIs refuse requests that don't say who is calling.
+  headers: { "User-Agent": "PulseCheck/1.0 (+https://github.com/Akash-75-76/pulsecheck)" },
+  // Looks the name up once and connects to exactly the address it approved.
+  lookup: safeLookup,
+  // A new connection each time, so a check always measures the whole trip.
+  agent: false,
+};
 
 export async function runCheck(url, { timeoutMs = DEFAULT_TIMEOUT_MS } = {}) {
   const overallStart = Date.now();
@@ -28,7 +37,7 @@ export async function runCheck(url, { timeoutMs = DEFAULT_TIMEOUT_MS } = {}) {
       const startedAt = Date.now();
 
       return await new Promise((resolve) => {
-        const req = client.get(url, (res) => {
+        const req = client.get(url, REQUEST_OPTIONS, (res) => {
           const statusCode = res.statusCode;
           res.destroy();
           res.on("error", () => {});

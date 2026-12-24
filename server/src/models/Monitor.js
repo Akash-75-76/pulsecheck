@@ -10,10 +10,19 @@ const monitorSchema = new mongoose.Schema(
     status: { type: String, enum: ["pending", "up", "down"], default: "pending" },
     consecutiveFailures: { type: Number, default: 0 },
     nextCheckAt: { type: Date, default: Date.now },
+    // Set while a check is running, so the scheduler and "Check now" never overlap.
+    checkingUntil: { type: Date, select: false },
+    // Only on the practice API a guest gets: the owner can switch it off and on.
+    demo: {
+      type: new mongoose.Schema({ key: String, healthy: Boolean }, { _id: false }),
+      default: undefined,
+    },
+    expiresAt: { type: Date, expires: 0 },
   },
   { timestamps: true }
 );
 
 monitorSchema.index({ isPaused: 1, nextCheckAt: 1 });
+monitorSchema.index({ "demo.key": 1 }, { unique: true, sparse: true });
 
 export default mongoose.model("Monitor", monitorSchema);

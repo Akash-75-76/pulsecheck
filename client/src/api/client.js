@@ -1,4 +1,4 @@
-const BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:5000/api";
+const BASE_URL = import.meta.env.VITE_API_URL || "/api";
 
 export class ApiError extends Error {
   constructor(message, status, errors) {
@@ -19,8 +19,8 @@ function handleUnauthorized() {
   }
 }
 
-export async function apiRequest(path, { method = "GET", body } = {}) {
-  const token = getToken();
+export async function apiRequest(path, { method = "GET", body, withToken = true } = {}) {
+  const token = withToken ? getToken() : null;
   const headers = { "Content-Type": "application/json" };
   if (token) headers.Authorization = `Bearer ${token}`;
 

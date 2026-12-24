@@ -10,7 +10,8 @@ vi.mock("../src/services/checker.js", () => ({
 }));
 
 import { runCheck } from "../src/services/checker.js";
-import { runSchedulerPass, claimMonitor } from "../src/services/scheduler.js";
+import { runPassIfQuiet, runSchedulerPass } from "../src/services/scheduler.js";
+import { checkMonitorNow, claimMonitor } from "../src/services/monitorRunner.js";
 
 beforeAll(async () => {
   await connectTestDB();
@@ -144,7 +145,7 @@ describe("runSchedulerPass", () => {
       error: "boom",
     });
 
-    await expect(runSchedulerPass()).resolves.toBeUndefined();
+    await expect(runSchedulerPass()).resolves.toBe(1);
 
     const updated = await Monitor.findById(monitor._id);
     expect(updated.consecutiveFailures).toBe(2);
@@ -176,5 +177,54 @@ describe("runSchedulerPass", () => {
     const stillPaused = await Monitor.findById(monitor._id);
     expect(stillPaused.isPaused).toBe(true);
     expect(stillPaused.nextCheckAt.getTime()).toBe(monitor.nextCheckAt.getTime());
+  });
+
+  it("throws a result away when the URL changed while the check was running", async () => {
+    const monitor = await makeMonitor();
+    runCheck.mockImplementationOnce(async () => {
+      await Monitor.updateOne({ _id: monitor._id }, { url: "https://new.example.com" });
+      return { ok: false, statusCode: 500, responseTimeMs: 5, error: "old site is down" };
+    });
+
+    await runSchedulerPass();
+
+    expect(await Check.countDocuments({ monitor: monitor._id })).toBe(0);
+    expect((await Monitor.findById(monitor._id)).consecutiveFailures).toBe(0);
+  });
+});
+
+describe("checkMonitorNow", () => {
+  it("runs before the monitor is due, but never next to another check", async () => {
+    const monitor = await makeMonitor({ nextCheckAt: new Date(Date.now() + 60_000) });
+    let finish;
+    runCheck.mockImplementationOnce(() => new Promise((resolve) => (finish = resolve)));
+
+    const first = checkMonitorNow(monitor);
+    await vi.waitFor(() => expect(runCheck).toHaveBeenCalledTimes(1));
+    const fresh = await Monitor.findById(monitor._id);
+    expect(await checkMonitorNow(fresh)).toBeNull();
+
+    finish({ ok: true, statusCode: 200, responseTimeMs: 5, error: null });
+    expect((await first).status).toBe("up");
+
+    runCheck.mockResolvedValueOnce({ ok: true, statusCode: 200, responseTimeMs: 5, error: null });
+    expect(await checkMonitorNow(await Monitor.findById(monitor._id))).not.toBeNull();
+  });
+});
+
+describe("runPassIfQuiet", () => {
+  it("starts one pass when many visitors ask at once, and another one later", async () => {
+    runCheck.mockResolvedValue({ ok: true, statusCode: 200, responseTimeMs: 5, error: null });
+    await makeMonitor();
+
+    const started = await Promise.all(Array.from({ length: 8 }, () => runPassIfQuiet()));
+    expect(started.filter(Boolean)).toHaveLength(1);
+    expect(await Check.countDocuments()).toBe(1);
+    expect(await runPassIfQuiet()).toBe(false);
+
+    await mongoose.connection
+      .collection("schedulerstates")
+      .updateOne({ _id: "pass" }, { $set: { startedAt: new Date(Date.now() - 11_000) } });
+    expect(await runPassIfQuiet()).toBe(true);
   });
 });

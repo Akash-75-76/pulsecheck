@@ -2,19 +2,25 @@ import jwt from "jsonwebtoken";
 
 const INVALID_TOKEN_MESSAGE = "Invalid or missing token";
 
-export function requireAuth(req, res, next) {
-  const header = req.headers.authorization || "";
-  const [scheme, token] = header.split(" ");
-
-  if (scheme !== "Bearer" || !token) {
-    return res.status(401).json({ message: INVALID_TOKEN_MESSAGE });
-  }
-
+function readUserId(req) {
+  const [scheme, token] = (req.headers.authorization || "").split(" ");
+  if (scheme !== "Bearer" || !token) return null;
   try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    req.userId = decoded.sub;
-    next();
+    return jwt.verify(token, process.env.JWT_SECRET).sub;
   } catch {
-    return res.status(401).json({ message: INVALID_TOKEN_MESSAGE });
+    return null;
   }
+}
+
+export function requireAuth(req, res, next) {
+  const userId = readUserId(req);
+  if (!userId) return res.status(401).json({ message: INVALID_TOKEN_MESSAGE });
+  req.userId = userId;
+  next();
+}
+
+// For sign-up: a guest who sends their token keeps their monitors.
+export function optionalAuth(req, res, next) {
+  req.userId = readUserId(req);
+  next();
 }

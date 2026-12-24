@@ -1,110 +1,196 @@
-import { useState, useEffect, useCallback } from "react";
-import { useParams, Link } from "react-router-dom";
-import { listMonitors, listChecks, listIncidents } from "../api/monitors.js";
-import { StatusBadge } from "../components/StatusBadge.jsx";
-import { ResponseTimeChart } from "../components/ResponseTimeChart.jsx";
-import { CheckList } from "../components/CheckList.jsx";
-import { IncidentList } from "../components/IncidentList.jsx";
+import { lazy, Suspense, useCallback, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { checkNow, getMonitor, listChecks, listIncidents, updateMonitor } from "../api/monitors.js";
+import { CheckTable } from "../components/CheckTable.jsx";
+import { DeleteDialog } from "../components/DeleteDialog.jsx";
+import { IncidentCard } from "../components/IncidentCard.jsx";
+import { Modal } from "../components/Modal.jsx";
+import { MonitorForm } from "../components/MonitorForm.jsx";
+import { PracticePanel } from "../components/PracticePanel.jsx";
+import { Status } from "../components/Status.jsx";
+import { useLiveData } from "../hooks/useLiveData.js";
+import { useNow } from "../hooks/useNow.js";
+import { formatCountdown } from "../utils/time.js";
 
-const REFRESH_INTERVAL_MS = 30_000;
+// The chart library is the biggest part of the app, so only this page loads it.
+const ResponseTimeChart = lazy(() => import("../components/ResponseTimeChart.jsx"));
+
+function Numbers({ monitor }) {
+  const now = useNow();
+  const { uptime24h, uptime7d, averageMs, slowestMs } = monitor.stats;
+  const show = (value, unit) => (value === null ? "No data" : `${value}${unit}`);
+  return (
+    <dl className="numbers">
+      <div>
+        <dt>Up in the last day</dt>
+        <dd>{show(uptime24h, "%")}</dd>
+      </div>
+      <div>
+        <dt>Up in the last week</dt>
+        <dd>{show(uptime7d, "%")}</dd>
+      </div>
+      <div>
+        <dt>Average answer today</dt>
+        <dd>{show(averageMs, " ms")}</dd>
+      </div>
+      <div>
+        <dt>Slowest answer today</dt>
+        <dd>{show(slowestMs, " ms")}</dd>
+      </div>
+      <div>
+        <dt>Every {monitor.intervalMinutes} min</dt>
+        <dd>{monitor.isPaused ? "Paused" : formatCountdown(monitor.nextCheckAt, now)}</dd>
+      </div>
+    </dl>
+  );
+}
 
 export default function MonitorDetailPage() {
   const { id } = useParams();
-  const [monitor, setMonitor] = useState(null);
-  const [checks, setChecks] = useState([]);
-  const [incidents, setIncidents] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const navigate = useNavigate();
+  const load = useCallback(async () => {
+    const [monitor, checks, incidents] = await Promise.all([
+      getMonitor(id),
+      listChecks(id),
+      listIncidents(id),
+    ]);
+    return { monitor: { ...monitor, id: monitor._id }, checks, incidents };
+  }, [id]);
+  const { data, error, refresh } = useLiveData(load);
+  const [dialog, setDialog] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [actionError, setActionError] = useState("");
 
-  const load = useCallback(
-    async ({ showLoading } = {}) => {
-      if (showLoading) setLoading(true);
-      try {
-        const [monitorList, checkList, incidentList] = await Promise.all([
-          listMonitors(),
-          listChecks(id),
-          listIncidents(id),
-        ]);
-        const found = monitorList.find((m) => m._id === id);
-        if (!found) {
-          setError("Monitor not found.");
-          return;
-        }
-        setMonitor(found);
-        setChecks(checkList);
-        setIncidents(incidentList);
-        setError("");
-      } catch (err) {
-        setError(err.message || "Could not load this monitor.");
-      } finally {
-        if (showLoading) setLoading(false);
-      }
-    },
-    [id]
-  );
-
-  useEffect(() => {
-    load({ showLoading: true });
-    const timer = setInterval(() => load({ showLoading: false }), REFRESH_INTERVAL_MS);
-    return () => clearInterval(timer);
-  }, [load]);
-
-  function handleIncidentUpdated(updated) {
-    setIncidents((prev) => prev.map((inc) => (inc._id === updated._id ? updated : inc)));
-  }
-
-  if (loading) {
-    return <p className="state-message">Loading monitor…</p>;
-  }
-
-  if (error) {
+  if (!data) {
     return (
-      <div className="state-message">
-        <p>{error}</p>
-        <Link to="/">Back to dashboard</Link>
+      <div className="notice">
+        <p>{error || "Loading this monitor…"}</p>
+        {error && <Link to="/">Back to all monitors</Link>}
       </div>
     );
   }
 
+  const { monitor, checks, incidents } = data;
+
+  async function act(action) {
+    setActionError("");
+    setBusy(true);
+    try {
+      await action();
+      await refresh();
+    } catch (err) {
+      setActionError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
-    <div className="monitor-detail-page">
-      <Link to="/" className="back-link">
-        ← Back to dashboard
+    <>
+      <Link to="/" className="back">
+        All monitors
       </Link>
-      <header className="monitor-detail-header">
+      <div className="page-head">
         <div>
-          <h1>{monitor.name}</h1>
-          <p className="monitor-url">{monitor.url}</p>
+          <h1>
+            {monitor.name} <Status status={monitor.status} isPaused={monitor.isPaused} />
+          </h1>
+          <a className="address" href={monitor.url} target="_blank" rel="noreferrer">
+            {monitor.url}
+          </a>
         </div>
-        <StatusBadge status={monitor.status} isPaused={monitor.isPaused} />
-      </header>
+        <div className="actions">
+          <button
+            className="button button-main"
+            onClick={() => act(() => checkNow(id))}
+            disabled={busy || monitor.isPaused}
+          >
+            Check now
+          </button>
+          <button
+            className="button"
+            onClick={() => act(() => updateMonitor(id, { isPaused: !monitor.isPaused }))}
+            disabled={busy}
+          >
+            {monitor.isPaused ? "Resume" : "Pause"}
+          </button>
+          <button className="button" onClick={() => setDialog("edit")}>
+            Edit
+          </button>
+          <button className="button" onClick={() => setDialog("delete")}>
+            Delete
+          </button>
+        </div>
+      </div>
+
+      {(actionError || error) && (
+        <p className="form-error" role="alert">
+          {actionError || `Showing the last known state. ${error}`}
+        </p>
+      )}
+
+      {monitor.demo && !monitor.isPaused && (
+        <PracticePanel monitorId={id} healthy={monitor.demo.healthy} refresh={refresh} />
+      )}
+
+      <Numbers monitor={monitor} />
 
       <section>
         <h2>Response time</h2>
-        {checks.length === 0 ? (
-          <p className="state-message">No checks yet.</p>
+        {checks.length < 2 ? (
+          <p className="notice">The chart starts after two checks.</p>
         ) : (
-          <ResponseTimeChart checks={checks} />
-        )}
-      </section>
-
-      <section>
-        <h2>Recent checks</h2>
-        {checks.length === 0 ? (
-          <p className="state-message">No checks yet.</p>
-        ) : (
-          <CheckList checks={checks} />
+          <div className="chart">
+            <Suspense fallback={<p className="notice">Loading the chart…</p>}>
+              <ResponseTimeChart checks={checks} />
+            </Suspense>
+          </div>
         )}
       </section>
 
       <section>
         <h2>Incidents</h2>
         {incidents.length === 0 ? (
-          <p className="state-message">No incidents yet.</p>
+          <p className="notice">None so far. An incident opens after two failed checks in a row.</p>
         ) : (
-          <IncidentList incidents={incidents} onUpdated={handleIncidentUpdated} />
+          <ul className="incidents">
+            {incidents.map((incident) => (
+              <IncidentCard key={incident._id} incident={incident} onUpdated={refresh} />
+            ))}
+          </ul>
         )}
       </section>
-    </div>
+
+      <section>
+        <h2>Checks</h2>
+        {checks.length === 0 ? (
+          <p className="notice">The first check runs in a few seconds.</p>
+        ) : (
+          <CheckTable checks={checks} />
+        )}
+      </section>
+
+      {dialog === "edit" && (
+        <Modal title="Edit monitor" onClose={() => setDialog(null)}>
+          <MonitorForm
+            monitor={{ ...monitor, isPractice: Boolean(monitor.demo) }}
+            submitLabel="Save changes"
+            onCancel={() => setDialog(null)}
+            onSubmit={async (values) => {
+              await updateMonitor(id, values);
+              setDialog(null);
+              await refresh();
+            }}
+          />
+        </Modal>
+      )}
+      {dialog === "delete" && (
+        <DeleteDialog
+          monitor={monitor}
+          onClose={() => setDialog(null)}
+          onDeleted={() => navigate("/")}
+        />
+      )}
+    </>
   );
 }

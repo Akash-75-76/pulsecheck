@@ -6,6 +6,8 @@ const checkSchema = new mongoose.Schema({
   statusCode: Number,
   responseTimeMs: Number,
   error: String,
+  // Made-up history for the guest demo. The screen labels it as a sample.
+  sample: { type: Boolean, default: undefined },
   checkedAt: { type: Date, default: Date.now, expires: "7d" },
 });
 
