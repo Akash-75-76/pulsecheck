@@ -32,7 +32,7 @@ export function Trace({ checks, isPaused = false, label }) {
   const latest = checks.at(-1);
   const failed = checks.filter((check) => !check.ok).length;
   const summary =
-    checks.length === 0 ? "No checks yet" : `Last ${checks.length} checks: ${failed} failed`;
+    checks.length === 0 ? "No checks yet" : `${failed} of the last ${checks.length} failed`;
 
   return (
     <div className={`trace${isPaused ? " trace-paused" : ""}`} role="img" aria-label={label || summary}>

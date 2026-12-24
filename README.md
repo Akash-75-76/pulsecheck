@@ -8,6 +8,8 @@ recovers, and lets you record what actually caused it and how you fixed it.
 PulseCheck doesn't just tell you a site is down. It records what failed, for
 how long, and what fixed it.
 
+**Live: https://pulsecheck-nine-black.vercel.app**
+
 You can try it without an account: start the guest demo, press **Break it**,
 and watch two failed checks open an incident.
 
@@ -159,7 +161,8 @@ confirms it compiles.
 ## Deploying to Vercel
 
 Import the repository. `vercel.json` has all the settings. Add two environment
-variables: `MONGO_URI` and `JWT_SECRET`.
+variables: `MONGO_URI` and `JWT_SECRET`. The functions run in Mumbai (`bom1`); pick
+the region closest to your database, because every check needs a few queries.
 
 ## API
 

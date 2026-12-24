@@ -48,15 +48,17 @@ export function Layout() {
           <Logo />
         </Link>
         {user && !user.isGuest && <span className="account">{user.email}</span>}
-        <button
-          className="button button-quiet"
-          onClick={() => {
-            logout();
-            navigate("/login");
-          }}
-        >
-          {user?.isGuest ? "Leave the demo" : "Log out"}
-        </button>
+        {user && (
+          <button
+            className="button button-quiet"
+            onClick={() => {
+              logout();
+              navigate("/login");
+            }}
+          >
+            {user.isGuest ? "Leave the demo" : "Log out"}
+          </button>
+        )}
       </header>
       {user?.isGuest && <GuestNote expiresAt={user.expiresAt} />}
       <main className="page">

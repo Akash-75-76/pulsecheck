@@ -6,17 +6,23 @@ const REFRESH_MS = 10_000;
 // leaves the last good data on the screen.
 export function useLiveData(load) {
   const [state, setState] = useState({ data: null, error: "" });
-  const latest = useRef(0);
+  const started = useRef(0);
+  const shown = useRef(0);
 
   const refresh = useCallback(async () => {
-    latest.current += 1;
-    const mine = latest.current;
+    started.current += 1;
+    const mine = started.current;
+    // A slower, older answer must not overwrite a newer one that is already shown.
+    const show = (update) => {
+      if (mine <= shown.current) return;
+      shown.current = mine;
+      setState(update);
+    };
     try {
       const data = await load();
-      // A slower, older answer must not overwrite a newer one.
-      if (mine === latest.current) setState({ data, error: "" });
+      show({ data, error: "" });
     } catch (err) {
-      if (mine === latest.current) setState((old) => ({ ...old, error: err.message }));
+      show((old) => ({ ...old, error: err.message }));
     }
   }, [load]);
 
@@ -29,7 +35,8 @@ export function useLiveData(load) {
     const timer = setInterval(refreshIfVisible, REFRESH_MS);
     document.addEventListener("visibilitychange", refreshIfVisible);
     return () => {
-      latest.current += 1;
+      // Answers that are still on their way belong to the page we just left.
+      shown.current = started.current;
       clearInterval(timer);
       document.removeEventListener("visibilitychange", refreshIfVisible);
     };
